@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v0.1.1](https://github.com/mllam/github-milestone-roadmap/releases/tag/v0.1.1) - 2026-12-14
+
 ### Fixed
 
 - Show every issue/PR of a milestone, also in repositories with more than 100

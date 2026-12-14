@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Show every issue/PR of a milestone, also in repositories with more than 100
+  open issues/PRs or 100 closed PRs. The page now queries each release
+  milestone's items directly and follows GitHub API pagination, instead of
+  reading only the first 100 open issues/PRs and 100 recently closed PRs of the
+  repository.
+  [\#5](https://github.com/mllam/github-milestone-roadmap/pull/5), @leifdenby
+
 ## [v0.1.0](https://github.com/mllam/github-milestone-roadmap/releases/tag/v0.1.0) - 2026-11-17
 
 First release.

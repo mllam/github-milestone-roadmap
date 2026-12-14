@@ -57,20 +57,21 @@ async function refreshPackage(repoName, options = {}) {
 
 async function loadPackageRoadmap(repo, options = {}) {
   try {
-    const [milestones, items, closedPulls] = await Promise.all([
-      githubJson(`/repos/${repo.owner}/${repo.name}/milestones?state=open&per_page=100`, options),
-      githubJson(`/repos/${repo.owner}/${repo.name}/issues?state=open&per_page=100`, options),
-      githubJson(`/repos/${repo.owner}/${repo.name}/pulls?state=closed&sort=updated&direction=desc&per_page=100`, options),
-    ]);
+    const milestones = await githubJson(`/repos/${repo.owner}/${repo.name}/milestones?state=open&per_page=100`, options);
     const releases = groupMilestonesByRelease(milestones);
-    const itemsByMilestone = groupItemsByMilestone(items);
-    const mergedPullsByMilestone = groupMergedPullsByMilestone(closedPulls);
 
-    for (const release of releases) {
-      release.roadmap = itemsForMilestone(itemsByMilestone, release.roadmapMilestone);
-      release.proposed = itemsForMilestone(itemsByMilestone, release.proposedMilestone);
-      release.merged = mergedPullsForMilestone(mergedPullsByMilestone, release.roadmapMilestone);
-    }
+    // One query per milestone, so items are found however many other open
+    // issues/PRs the repository has. The roadmap milestone also needs closed
+    // items, for its merged pull requests.
+    await Promise.all(releases.map(async (release) => {
+      const [roadmapItems, proposedItems] = await Promise.all([
+        fetchMilestoneItems(repo, release.roadmapMilestone, "all", options),
+        fetchMilestoneItems(repo, release.proposedMilestone, "open", options),
+      ]);
+      release.roadmap = buildOpenItems(roadmapItems);
+      release.proposed = buildOpenItems(proposedItems);
+      release.merged = buildMergedPulls(roadmapItems);
+    }));
 
     await addReviewStatuses(repo, releases, options);
 
@@ -121,36 +122,17 @@ function groupMilestonesByRelease(milestones) {
   return [...byVersion.values()].sort((a, b) => compareVersions(a.version, b.version));
 }
 
-function groupItemsByMilestone(items) {
-  const byMilestone = new Map();
-
-  for (const item of items) {
-    if (!item.milestone) continue;
-    const existing = byMilestone.get(item.milestone.number) || [];
-    existing.push(item);
-    byMilestone.set(item.milestone.number, existing);
-  }
-
-  return byMilestone;
-}
-
-function groupMergedPullsByMilestone(pulls) {
-  const byMilestone = new Map();
-
-  for (const pull of pulls) {
-    if (!pull.merged_at || !pull.milestone) continue;
-    const existing = byMilestone.get(pull.milestone.number) || [];
-    existing.push(pull);
-    byMilestone.set(pull.milestone.number, existing);
-  }
-
-  return byMilestone;
-}
-
-function itemsForMilestone(itemsByMilestone, milestone) {
+async function fetchMilestoneItems(repo, milestone, state, options = {}) {
   if (!milestone) return [];
+  return githubJson(
+    `/repos/${repo.owner}/${repo.name}/issues?milestone=${milestone.number}&state=${state}&per_page=100`,
+    options,
+  );
+}
 
-  return (itemsByMilestone.get(milestone.number) || [])
+function buildOpenItems(items) {
+  return items
+    .filter((item) => item.state === "open")
     .map((item) => ({
       title: item.title,
       number: item.number,
@@ -165,10 +147,9 @@ function itemsForMilestone(itemsByMilestone, milestone) {
     .sort((a, b) => new Date(b.updatedAt) - new Date(a.updatedAt));
 }
 
-function mergedPullsForMilestone(pullsByMilestone, milestone) {
-  if (!milestone) return [];
-
-  return (pullsByMilestone.get(milestone.number) || [])
+function buildMergedPulls(items) {
+  return items
+    .filter((item) => item.pull_request?.merged_at)
     .map((pull) => ({
       title: pull.title,
       number: pull.number,
@@ -179,7 +160,7 @@ function mergedPullsForMilestone(pullsByMilestone, milestone) {
       author: pull.user?.login || null,
       assignees: (pull.assignees || []).map((assignee) => assignee.login),
       updatedAt: pull.updated_at,
-      mergedAt: pull.merged_at,
+      mergedAt: pull.pull_request.merged_at,
     }))
     .sort((a, b) => new Date(b.mergedAt) - new Date(a.mergedAt));
 }
@@ -226,29 +207,43 @@ async function githubJson(path, options = {}) {
     return cached.data;
   }
 
-  const response = await fetch(`${API_ROOT}${path}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-    },
-  });
+  // Every endpoint used here returns a list; follow the `Link: rel="next"`
+  // header so lists longer than one page are read in full.
+  const data = [];
+  let url = `${API_ROOT}${path}`;
+  while (url) {
+    const response = await fetch(url, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+      },
+    });
 
-  if (!response.ok) {
-    const remaining = response.headers.get("x-ratelimit-remaining");
-    const reset = response.headers.get("x-ratelimit-reset");
-    if (response.status === 403 && remaining === "0" && cached) {
-      return cached.data;
+    if (!response.ok) {
+      const remaining = response.headers.get("x-ratelimit-remaining");
+      const reset = response.headers.get("x-ratelimit-reset");
+      if (response.status === 403 && remaining === "0" && cached) {
+        return cached.data;
+      }
+
+      const message = response.status === 403 && remaining === "0"
+        ? `GitHub API rate limit reached. Try again after ${formatResetTime(reset)}.`
+        : `GitHub API request failed with ${response.status} ${response.statusText}.`;
+      throw new Error(message);
     }
 
-    const message = response.status === 403 && remaining === "0"
-      ? `GitHub API rate limit reached. Try again after ${formatResetTime(reset)}.`
-      : `GitHub API request failed with ${response.status} ${response.statusText}.`;
-    throw new Error(message);
+    data.push(...(await response.json()));
+    url = parseNextLink(response.headers.get("link"));
   }
 
-  const data = await response.json();
   writeCache(path, data);
   return data;
+}
+
+function parseNextLink(linkHeader) {
+  if (!linkHeader) return null;
+  const match = linkHeader.match(/<([^>]+)>;\s*rel="next"/);
+  return match ? match[1] : null;
 }
 
 function readCache(path) {

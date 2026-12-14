@@ -71,9 +71,10 @@ for a complete example.
 ### API usage and caching
 
 Without authentication, the GitHub API allows 60 requests per hour per
-visitor. The page makes three requests per repository (open milestones, open
-issues/PRs, recently closed PRs) plus one per displayed open pull request for
-its review status. Responses are cached in the browser's `localStorage` for 15
+visitor. Per repository the page requests its open milestones, then the items
+of each release milestone (all issues/PRs of `vX.Y.Z`, open issues/PRs of
+`vX.Y.Z (proposed)`), plus one request per displayed open pull request for its
+review status. Lists longer than 100 items take one extra request per 100. Responses are cached in the browser's `localStorage` for 15
 minutes under the config's `cache_key`, and stale cached data is shown if the
 rate limit is reached.
 

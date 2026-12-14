@@ -59,7 +59,7 @@ it:
 ```yaml
       - uses: astral-sh/setup-uv@v6
       - name: Build roadmap
-        run: uvx github-milestone-roadmap==0.1.0 build --config roadmap.toml --output _site/roadmap
+        run: uvx github-milestone-roadmap==0.1.1 build --config roadmap.toml --output _site/roadmap
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

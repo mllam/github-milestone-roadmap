@@ -24,6 +24,7 @@ url = "/"
 [[repos]]
 owner = "mllam"
 name = "neural-lam"
+docs_url = "https://mllam.github.io/neural-lam/"
 description = "Machine learning weather model training and inference package."
 
 [[repos]]

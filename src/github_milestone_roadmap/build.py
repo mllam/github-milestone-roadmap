@@ -125,7 +125,12 @@ def build_runtime_config(config: RoadmapConfig) -> dict[str, object]:
     return {
         "cache_key": config.cache_key,
         "repos": [
-            {"owner": repo.owner, "name": repo.name, "description": repo.description}
+            {
+                "owner": repo.owner,
+                "name": repo.name,
+                "description": repo.description,
+                "docs_url": repo.docs_url,
+            }
             for repo in config.repos
         ],
     }

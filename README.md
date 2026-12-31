@@ -39,6 +39,7 @@ url = "/"
 owner = "my-org"
 name = "my-package"
 description = "What this package does."
+docs_url = "https://example.org/docs/"  # Optional HTTPS link next to View repo
 ```
 
 Then build the site:

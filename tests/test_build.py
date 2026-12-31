@@ -33,6 +33,7 @@ def test_build_writes_site(tmp_path: Path) -> None:
     assert runtime["repos"][0] == {
         "owner": "mllam",
         "name": "neural-lam",
+        "docs_url": "https://mllam.github.io/neural-lam/",
         "description": "Machine learning weather model training and inference package.",
     }
 

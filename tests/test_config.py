@@ -33,6 +33,7 @@ def test_defaults_for_minimal_config() -> None:
     config = parse_config_data(
         {"title": "My Project Roadmap", "repos": [{"owner": "o", "name": "r"}]}
     )
+    assert config.repos[0].docs_url == ""
     assert config.heading == DEFAULT_HEADING
     assert config.subtitle == ""
     assert config.description == "My Project Roadmap"
@@ -85,3 +86,13 @@ def test_invalid_toml_raises(tmp_path: Path) -> None:
     path.write_text("title = \n", encoding="utf-8")
     with pytest.raises(ConfigError, match="invalid TOML"):
         load_config(path)
+
+
+@pytest.mark.parametrize(
+    "url", ["docs/", "https://", "https://bad host", "javascript:void(0)"]
+)
+def test_invalid_docs_url(url: str) -> None:
+    """Documentation links must point to an HTTPS site."""
+    repo = {"owner": "org", "name": "project", "docs_url": url}
+    with pytest.raises(ConfigError, match="docs_url"):
+        parse_config_data({"title": "Roadmap", "repos": [repo]})

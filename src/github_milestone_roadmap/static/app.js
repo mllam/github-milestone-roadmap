@@ -325,6 +325,15 @@ function renderPackage(pkg) {
   reloadText.textContent = pkg.loading ? "Loading" : "Reload";
   reload.append(reloadIcon, reloadText);
 
+  if (pkg.docs_url) {
+    const docs = document.createElement("a");
+    docs.className = "repo-link";
+    docs.href = pkg.docs_url;
+    docs.rel = "noreferrer";
+    docs.textContent = "Docs";
+    docs.setAttribute("aria-label", `Documentation for ${pkg.name}`);
+    actions.append(docs);
+  }
   actions.append(link, reload);
 
   header.append(headingGroup, actions);

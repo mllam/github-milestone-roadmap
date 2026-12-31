@@ -7,6 +7,7 @@ import tomllib
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 DEFAULT_HEADING = "Community Roadmap"
 
@@ -21,7 +22,7 @@ _TOP_LEVEL_KEYS = {
     "repos",
 }
 _HOME_KEYS = {"text", "url"}
-_REPO_KEYS = {"owner", "name", "description"}
+_REPO_KEYS = {"owner", "name", "description", "docs_url"}
 _REPO_PART_RE = re.compile(r"^[A-Za-z0-9_.-]+$")
 
 
@@ -41,11 +42,14 @@ class RepoConfig:
         Repository name. Also used as the page anchor, so it must be unique.
     description : str
         Short description shown under the repository heading.
+    docs_url : str
+        Optional HTTPS link to the project documentation.
     """
 
     owner: str
     name: str
     description: str = ""
+    docs_url: str = ""
 
 
 @dataclass(frozen=True)
@@ -205,7 +209,21 @@ def parse_repo_entry(entry: Any, index: int) -> RepoConfig:
         if not _REPO_PART_RE.match(value):
             raise ConfigError(f"{where}: '{key}' is not a valid GitHub name: {value!r}")
     description = read_string_field(entry, "description", where, default="")
-    return RepoConfig(owner=owner, name=name, description=description)
+    docs_url = read_string_field(entry, "docs_url", where, default="")
+    if docs_url:
+        try:
+            url = urlsplit(docs_url)
+            if (
+                url.scheme != "https"
+                or not url.hostname
+                or any(c.isspace() for c in docs_url)
+            ):
+                raise ValueError
+        except ValueError as exc:
+            raise ConfigError(f"{where}: 'docs_url' must be an HTTPS URL") from exc
+    return RepoConfig(
+        owner=owner, name=name, description=description, docs_url=docs_url
+    )
 
 
 def parse_config_data(data: dict[str, Any]) -> RoadmapConfig:

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Support an optional `docs_url` per repository and link the Neural-LAM documentation in the example roadmap.
+
 ## [v0.1.1](https://github.com/mllam/github-milestone-roadmap/releases/tag/v0.1.1) - 2026-12-14
 
 ### Fixed
